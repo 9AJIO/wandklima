@@ -162,6 +162,17 @@
     </div>
   </section>
 
+  <!-- Dämm-Check -->
+  <section class="card">
+    <h2>Dämm-Check</h2>
+    <div style="display:flex;align-items:baseline;gap:10px">
+      <div class="result-value" style="font-size:36px" id="uValue">–</div>
+      <div class="result-label">geschätzter U-Wert<br>in W/(m²·K)</div>
+    </div>
+    <div id="uBadge"></div>
+    <div class="status">Richtwert aus Raum-, Wand- & Außentemperatur (stationär, innerer Wärmeübergangswiderstand 0,13 m²K/W). Kein Ersatz für Thermografie oder Sachverständigen.</div>
+  </section>
+
   <!-- Verlauf -->
   <section class="card">
     <h2>Verlauf</h2>
@@ -187,7 +198,8 @@
   var els = {
     rh: $("rh"), tRoom: $("tRoom"), tWall: $("tWall"), tOut: $("tOut"),
     status: $("weatherStatus"), resultValue: $("resultValue"), resultBadge: $("resultBadge"),
-    dewPoint: $("dewPoint"), dewDelta: $("dewDelta"), historyList: $("historyList")
+    dewPoint: $("dewPoint"), dewDelta: $("dewDelta"), historyList: $("historyList"),
+    uValue: $("uValue"), uBadge: $("uBadge")
   };
 
   // ---- Physik (Magnus-Formel) ----
@@ -238,7 +250,29 @@
     }
     els.resultBadge.innerHTML = badge;
 
-    return { rh: rh, tRoom: tRoom, tWall: tWall, tOut: parseFloat(String(els.tOut.value).replace(",", ".")) || null, wallRh: wallRh, td: td };
+    // ---- Dämm-Check: U-Wert-Schätzung ----
+    var tOutVal = parseFloat(String(els.tOut.value).replace(",", "."));
+    var u = null;
+    if (!isNaN(tOutVal) && (tRoom - tOutVal) >= 2) {
+      var uEst = (tRoom - tWall) / (0.13 * (tRoom - tOutVal));
+      if (isFinite(uEst) && uEst > 0.05 && uEst < 5) u = uEst;
+    }
+    if (u === null) {
+      els.uValue.textContent = "–";
+      els.uBadge.innerHTML = isNaN(tOutVal)
+        ? '<span class="badge warn">Außentemperatur fehlt</span>'
+        : (tRoom - tWall <= 0 ? '<span class="badge ok">Wand wärmer als Raum – keine auswertbare Dämmung</span>' : "");
+    } else {
+      els.uValue.textContent = fmt(u, 2);
+      var ub;
+      if (u <= 0.30) ub = '<span class="badge ok">✓ Gut gedämmt</span>';
+      else if (u <= 0.60) ub = '<span class="badge ok">Akzeptabel</span>';
+      else if (u <= 1.00) ub = '<span class="badge warn">Schwach gedämmt</span>';
+      else ub = '<span class="badge danger">Sehr kalt – Wärmebrücke oder schlechte Dämmung wahrscheinlich</span>';
+      els.uBadge.innerHTML = ub;
+    }
+
+    return { rh: rh, tRoom: tRoom, tWall: tWall, tOut: isNaN(tOutVal) ? null : tOutVal, wallRh: wallRh, td: td, u: u };
   }
 
   // ---- Verlauf (localStorage) ----
@@ -263,7 +297,8 @@
       div.className = "history-item";
       var vals = fmt(h.tRoom) + " °C / " + fmt(h.rh, 0) + " % r.F." +
                  (h.tWall !== null ? " · Wand " + fmt(h.tWall) + " °C" : "") +
-                 (h.tOut !== null && !isNaN(h.tOut) ? " · Außen " + fmt(h.tOut) + " °C" : "");
+                 (h.tOut !== null && !isNaN(h.tOut) ? " · Außen " + fmt(h.tOut) + " °C" : "") +
+                 (h.u ? " · U ~" + fmt(h.u, 2) : "");
       div.innerHTML =
         '<div><div class="time">' + dateStr + '</div>' +
         '<div class="vals">' + vals + '</div></div>' +
@@ -283,20 +318,45 @@
   }
 
   // ---- Wetter Berlin-Buch ----
+  function errMsg(e) { return e && e.message ? e.message : String(e); }
+
+  function fetchWithTimeout(url, ms) {
+    var ctrl = new AbortController();
+    var t = setTimeout(function () { ctrl.abort(); }, ms);
+    return fetch(url, { signal: ctrl.signal }).then(function (r) {
+      clearTimeout(t);
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }, function (e) { clearTimeout(t); throw e; });
+  }
+
+  var FALLBACK_URL = "https://wttr.in/Berlin-Buch?format=j1";
+
   function fetchWeather() {
     els.status.className = "status";
     els.status.textContent = "Rufe Wetterdaten ab …";
-    fetch(API_URL)
-      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    var now = function () { return new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr"; };
+
+    fetchWithTimeout(API_URL, 10000)
       .then(function (j) {
         var t = j && j.current && j.current.temperature_2m;
-        if (typeof t !== "number") throw new Error("Keine Daten");
+        if (typeof t !== "number") throw new Error("Unerwartetes Format");
         els.tOut.value = fmt(t);
-        els.status.textContent = "Aktualisiert: " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr";
+        els.status.textContent = "Aktualisiert: " + now();
       })
-      .catch(function () {
-        els.status.className = "status error";
-        els.status.textContent = "Wetterdaten nicht verfügbar (Internet?) – Wert bitte manuell eingeben.";
+      .catch(function (err1) {
+        els.status.textContent = "Open-Meteo nicht erreichbar (" + errMsg(err1) + ") – Ersatzquelle wird probiert …";
+        fetchWithTimeout(FALLBACK_URL, 10000)
+          .then(function (j) {
+            var t = j && j.current_condition && j.current_condition[0] && parseFloat(j.current_condition[0].temp_C);
+            if (isNaN(t)) throw new Error("Unerwartetes Format");
+            els.tOut.value = fmt(t);
+            els.status.textContent = "Aktualisiert (Ersatzquelle wttr.in): " + now();
+          })
+          .catch(function (err2) {
+            els.status.className = "status error";
+            els.status.textContent = "Wetterdaten nicht verfügbar – Open-Meteo: " + errMsg(err1) + " · wttr.in: " + errMsg(err2) + ". Bitte manuell eingeben.";
+          });
       });
   }
 
@@ -310,7 +370,7 @@
     var r = calculate();
     if (!r) { els.status.textContent = ""; alert("Bitte zuerst gültige Werte eingeben."); return; }
     var list = loadHistory();
-    list.unshift({ ts: Date.now(), rh: r.rh, tRoom: r.tRoom, tWall: r.tWall, tOut: r.tOut, wallRh: r.wallRh });
+    list.unshift({ ts: Date.now(), rh: r.rh, tRoom: r.tRoom, tWall: r.tWall, tOut: r.tOut, wallRh: r.wallRh, u: r.u });
     saveHistory(list);
     renderHistory();
   });

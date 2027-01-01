@@ -1,5 +1,5 @@
 // Service Worker: Cached die App für den Offline-Gebrauch
-var CACHE = "wandklima-v1";
+var CACHE = "wandklima-v3";
 var ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", function (e) {

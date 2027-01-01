@@ -70,6 +70,13 @@ und dem Sättigungsdampfdruck an der wandkalten Oberfläche gegenübergestellt:
 Zusätzlich zeigt die App den **Taupunkt** an: Liegt die Wandtemperatur darunter,
 bildet sich Kondenswasser (Schimmelgefahr!). Die App warnt dich automatisch farbig.
 
+**Dämm-Check:** Aus Raum-, Wand- und Außentemperatur schätzt die App den U-Wert
+(Wärmedurchgangskoeffizient) der Wand: `U ≈ (Raumtemp − Wandtemp) ÷ (0,13 × (Raumtemp − Außentemp))`.
+Er wird farbig eingeordnet (gut gedämmt → Wärmebrücke wahrscheinlich) und beim Speichern
+mit im Verlauf archiviert, damit du die Dämmqualität über Wochen beobachten kannst.
+**Achtung:** Das ist eine vereinfachte Richtwert-Schätzung (stationär, ohne Sonnelement) –
+kein Ersatz für Thermografie oder einen Sachverständigen.
+
 Jede Berechnung kannst du mit **„💾 Im Verlauf speichern"** archivieren; der Verlauf
 bleibt auf dem iPhone gespeichert (bis zu 50 Einträge, einzeln oder ganz löschbar).
 
