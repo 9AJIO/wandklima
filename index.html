@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Wandklima">
+<meta name="theme-color" content="#f5f6f8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<title>Wandklima – Taupunkt & Wandfeuchte</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --text: #1c1c1e;
+    --muted: #8e8e93;
+    --accent: #0a84ff;
+    --warn: #ff9f0a;
+    --danger: #ff453a;
+    --ok: #30d158;
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 24px);
+  }
+  .app { max-width: 480px; margin: 0 auto; }
+  header { padding: 28px 4px 16px; }
+  header h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.5px; }
+  header p { color: var(--muted); font-size: 14px; margin-top: 4px; }
+  .card {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 14px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  .card h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); margin-bottom: 14px; }
+  .field { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; }
+  .field + .field { border-top: 1px solid #f0f0f2; }
+  .field label { font-size: 16px; }
+  .field .unit { color: var(--muted); font-size: 13px; margin-left: 6px; }
+  .field input {
+    width: 110px;
+    text-align: right;
+    font-size: 20px;
+    font-weight: 600;
+    border: none;
+    background: transparent;
+    color: var(--accent);
+    padding: 6px 0;
+    -moz-appearance: textfield;
+  }
+  .field input:focus { outline: none; }
+  input[type=number]::-webkit-outer-spin-button,
+  input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .outdoor-row { display: flex; gap: 10px; align-items: center; }
+  .btn {
+    flex: 1;
+    border: none;
+    border-radius: 12px;
+    padding: 12px 16px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    background: var(--accent);
+    color: #fff;
+    transition: opacity .15s;
+  }
+  .btn:active { opacity: 0.6; }
+  .btn.secondary { background: #e9edf2; color: var(--accent); }
+  .btn.ghost { background: transparent; color: var(--danger); }
+  .status { font-size: 13px; color: var(--muted); margin-top: 10px; min-height: 16px; }
+  .status.error { color: var(--danger); }
+  .result-value { font-size: 56px; font-weight: 700; letter-spacing: -1.5px; line-height: 1.1; }
+  .result-label { color: var(--muted); font-size: 14px; margin-top: 2px; }
+  .badge {
+    display: inline-block; margin-top: 12px; padding: 6px 12px;
+    border-radius: 999px; font-size: 13px; font-weight: 600;
+  }
+  .badge.ok { background: rgba(48,209,88,0.15); color: #248a3d; }
+  .badge.warn { background: rgba(255,159,10,0.18); color: #b25f00; }
+  .badge.danger { background: rgba(255,69,58,0.15); color: #d70015; }
+  .details { margin-top: 16px; border-top: 1px solid #f0f0f2; padding-top: 12px; }
+  .details .row { display: flex; justify-content: space-between; font-size: 14px; padding: 4px 0; }
+  .details .row span:last-child { font-weight: 600; }
+  .details .row span:first-child { color: var(--muted); }
+  .history-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 0; font-size: 14px;
+  }
+  .history-item + .history-item { border-top: 1px solid #f0f0f2; }
+  .history-item .time { color: var(--muted); font-size: 12px; }
+  .history-item .vals { margin-top: 2px; }
+  .history-item .res { font-weight: 700; font-size: 17px; }
+  .history-item button {
+    border: none; background: #f0f0f2; color: var(--muted);
+    width: 28px; height: 28px; border-radius: 50%; font-size: 14px; cursor: pointer;
+  }
+  .empty { color: var(--muted); font-size: 14px; text-align: center; padding: 8px 0; }
+  .actions { display: flex; gap: 10px; margin-top: 12px; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; padding: 12px 0 4px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Wandklima</h1>
+    <p>Relative Feuchte an der Wandinnenseite</p>
+  </header>
+
+  <!-- Eingaben -->
+  <section class="card">
+    <h2>Raumeingaben</h2>
+    <div class="field">
+      <label for="rh">Luftfeuchte im Raum<span class="unit">% r.F.</span></label>
+      <input type="number" id="rh" inputmode="decimal" step="0.1" placeholder="50" value="50">
+    </div>
+    <div class="field">
+      <label for="tRoom">Raumtemperatur<span class="unit">°C</span></label>
+      <input type="number" id="tRoom" inputmode="decimal" step="0.1" placeholder="21" value="21">
+    </div>
+    <div class="field">
+      <label for="tWall">Temperatur Wand<span class="unit">°C</span></label>
+      <input type="number" id="tWall" inputmode="decimal" step="0.1" placeholder="16" value="16">
+    </div>
+  </section>
+
+  <!-- Außentemperatur -->
+  <section class="card">
+    <h2>Außentemperatur · Berlin-Buch</h2>
+    <div class="field">
+      <label for="tOut">Aktuell<span class="unit">°C</span></label>
+      <input type="number" id="tOut" inputmode="decimal" step="0.1" placeholder="–">
+    </div>
+    <div class="outdoor-row" style="margin-top:8px">
+      <button class="btn secondary" id="btnFetch">🔄 Von Wetter abrufen</button>
+      <button class="btn" id="btnCalc">Berechnen</button>
+    </div>
+    <div class="status" id="weatherStatus">Wert manuell änderbar – automatische Daten überschreiben die Eingabe nicht.</div>
+  </section>
+
+  <!-- Ergebnis -->
+  <section class="card">
+    <h2>Ergebnis</h2>
+    <div class="result-value" id="resultValue">–</div>
+    <div class="result-label">relative Feuchte an der Wandinnenseite</div>
+    <div id="resultBadge"></div>
+    <div class="details">
+      <div class="row"><span>Taupunkt des Raumzugs</span><span id="dewPoint">–</span></div>
+      <div class="row"><span>Abstand Wandtemp. ↔ Taupunkt</span><span id="dewDelta">–</span></div>
+    </div>
+    <div class="actions">
+      <button class="btn" id="btnSave">💾 Im Verlauf speichern</button>
+    </div>
+  </section>
+
+  <!-- Verlauf -->
+  <section class="card">
+    <h2>Verlauf</h2>
+    <div id="historyList"></div>
+    <div class="actions">
+      <button class="btn ghost" id="btnClearHistory">Verlauf leeren</button>
+    </div>
+  </section>
+
+  <footer>Berechnung nach Magnus-Formel · Wetterdaten: Open-Meteo</footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---- Koordinaten Berlin-Buch ----
+  var LAT = 52.5885, LON = 13.4945;
+  var API_URL = "https://api.open-meteo.com/v1/forecast?latitude=" + LAT +
+                "&longitude=" + LON + "&current=temperature_2m&timezone=auto";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var els = {
+    rh: $("rh"), tRoom: $("tRoom"), tWall: $("tWall"), tOut: $("tOut"),
+    status: $("weatherStatus"), resultValue: $("resultValue"), resultBadge: $("resultBadge"),
+    dewPoint: $("dewPoint"), dewDelta: $("dewDelta"), historyList: $("historyList")
+  };
+
+  // ---- Physik (Magnus-Formel) ----
+  function satVaporPressure(t) { // in hPa
+    return 6.112 * Math.exp((17.62 * t) / (243.12 + t));
+  }
+  function dewPoint(t, rh) { // Taupunkt in °C (Magnus)
+    var e = (rh / 100) * satVaporPressure(t);
+    var a = Math.log(e / 6.112);
+    return (243.12 * a) / (17.62 - a);
+  }
+  function fmt(n, digits) {
+    if (!isFinite(n)) return "–";
+    return n.toFixed(digits === undefined ? 1 : digits).replace(".", ",");
+  }
+
+  // ---- Berechnung ----
+  function calculate() {
+    var rh = parseFloat(String(els.rh.value).replace(",", "."));
+    var tRoom = parseFloat(String(els.tRoom.value).replace(",", "."));
+    var tWall = parseFloat(String(els.tWall.value).replace(",", "."));
+
+    if (isNaN(rh) || isNaN(tRoom) || isNaN(tWall) || rh <= 0 || rh > 100) {
+      els.resultValue.textContent = "–";
+      els.resultBadge.innerHTML = "";
+      els.dewPoint.textContent = "–";
+      els.dewDelta.textContent = "–";
+      return null;
+    }
+
+    // Dampfdruck im Raum = Dampfdruck auch an der Wand (vereinfacht)
+    var e = (rh / 100) * satVaporPressure(tRoom);
+    var wallRh = (e / satVaporPressure(tWall)) * 100;
+    var td = dewPoint(tRoom, rh);
+    var delta = tWall - td;
+
+    els.resultValue.textContent = fmt(wallRh, 0) + " %";
+    els.dewPoint.textContent = fmt(td) + " °C";
+    els.dewDelta.textContent = (delta >= 0 ? "+" : "") + fmt(delta) + " K";
+
+    var badge;
+    if (delta < 0) {
+      badge = '<span class="badge danger">⚠️ Kondensationsgefahr – unter dem Taupunkt!</span>';
+    } else if (delta < 1 || wallRh >= 80) {
+      badge = '<span class="badge warn">Erhöhtes Risiko – kritischer Bereich</span>';
+    } else {
+      badge = '<span class="badge ok">✓ Unkritisch</span>';
+    }
+    els.resultBadge.innerHTML = badge;
+
+    return { rh: rh, tRoom: tRoom, tWall: tWall, tOut: parseFloat(String(els.tOut.value).replace(",", ".")) || null, wallRh: wallRh, td: td };
+  }
+
+  // ---- Verlauf (localStorage) ----
+  var HKEY = "wandklima_history_v1";
+  function loadHistory() {
+    try { return JSON.parse(localStorage.getItem(HKEY)) || []; } catch (e) { return []; }
+  }
+  function saveHistory(list) { localStorage.setItem(HKEY, JSON.stringify(list.slice(0, 50))); }
+
+  function renderHistory() {
+    var list = loadHistory();
+    if (!list.length) {
+      els.historyList.innerHTML = '<div class="empty">Noch keine Einträge</div>';
+      return;
+    }
+    els.historyList.innerHTML = "";
+    list.forEach(function (h, i) {
+      var d = new Date(h.ts);
+      var dateStr = d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" }) + " " +
+                    d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+      var div = document.createElement("div");
+      div.className = "history-item";
+      var vals = fmt(h.tRoom) + " °C / " + fmt(h.rh, 0) + " % r.F." +
+                 (h.tWall !== null ? " · Wand " + fmt(h.tWall) + " °C" : "") +
+                 (h.tOut !== null && !isNaN(h.tOut) ? " · Außen " + fmt(h.tOut) + " °C" : "");
+      div.innerHTML =
+        '<div><div class="time">' + dateStr + '</div>' +
+        '<div class="vals">' + vals + '</div></div>' +
+        '<div style="display:flex;align-items:center;gap:8px">' +
+        '<div class="res">' + fmt(h.wallRh, 0) + " %</div>" +
+        '<button aria-label="Löschen" data-i="' + i + '">✕</button></div>';
+      els.historyList.appendChild(div);
+    });
+    els.historyList.querySelectorAll("button").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var list = loadHistory();
+        list.splice(parseInt(b.dataset.i, 10), 1);
+        saveHistory(list);
+        renderHistory();
+      });
+    });
+  }
+
+  // ---- Wetter Berlin-Buch ----
+  function fetchWeather() {
+    els.status.className = "status";
+    els.status.textContent = "Rufe Wetterdaten ab …";
+    fetch(API_URL)
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (j) {
+        var t = j && j.current && j.current.temperature_2m;
+        if (typeof t !== "number") throw new Error("Keine Daten");
+        els.tOut.value = fmt(t);
+        els.status.textContent = "Aktualisiert: " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr";
+      })
+      .catch(function () {
+        els.status.className = "status error";
+        els.status.textContent = "Wetterdaten nicht verfügbar (Internet?) – Wert bitte manuell eingeben.";
+      });
+  }
+
+  // ---- Events ----
+  $("btnFetch").addEventListener("click", fetchWeather);
+  $("btnCalc").addEventListener("click", calculate);
+  [els.rh, els.tRoom, els.tWall].forEach(function (el) {
+    el.addEventListener("input", calculate);
+  });
+  $("btnSave").addEventListener("click", function () {
+    var r = calculate();
+    if (!r) { els.status.textContent = ""; alert("Bitte zuerst gültige Werte eingeben."); return; }
+    var list = loadHistory();
+    list.unshift({ ts: Date.now(), rh: r.rh, tRoom: r.tRoom, tWall: r.tWall, tOut: r.tOut, wallRh: r.wallRh });
+    saveHistory(list);
+    renderHistory();
+  });
+  $("btnClearHistory").addEventListener("click", function () {
+    if (confirm("Verlauf wirklich löschen?")) { saveHistory([]); renderHistory(); }
+  });
+
+  // ---- Start ----
+  renderHistory();
+  calculate();
+  fetchWeather();
+
+  // ---- Offline (Service Worker) ----
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  }
+})();
+</script>
+</body>
+</html>
