@@ -1,5 +1,5 @@
 // Service Worker: App zuerst aus dem Netz laden (immer aktuell), im Offline-Fall aus dem Cache
-var CACHE = "wandklima-v4";
+var CACHE = "wandklima-v5";
 var ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", function (e) {

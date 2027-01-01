@@ -332,30 +332,33 @@
 
   var FALLBACK_URL = "https://wttr.in/Berlin-Buch?format=j1";
 
-  function fetchWeather() {
-    els.status.className = "status";
-    els.status.textContent = "Rufe Wetterdaten ab …";
-    var now = function () { return new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr"; };
+  function setStep(msg, isError) {
+    els.status.className = "status" + (isError ? " error" : "");
+    els.status.textContent = msg;
+  }
 
-    fetchWithTimeout(API_URL, 10000)
+  function fetchWeather() {
+    var now = function () { return new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr"; };
+    setStep("1) Starte Abruf (Gerät online: " + (navigator.onLine ? "ja" : "NEIN") + ") …");
+
+    fetchWithTimeout(API_URL, 8000)
       .then(function (j) {
         var t = j && j.current && j.current.temperature_2m;
         if (typeof t !== "number") throw new Error("Unerwartetes Format");
-        els.tOut.value = fmt(t);
-        els.status.textContent = "Aktualisiert: " + now();
+        els.tOut.value = t;
+        setStep("✓ Schritt 3: Open-Meteo OK – " + fmt(t) + " °C (" + now() + ")");
       })
       .catch(function (err1) {
-        els.status.textContent = "Open-Meteo nicht erreichbar (" + errMsg(err1) + ") – Ersatzquelle wird probiert …";
-        fetchWithTimeout(FALLBACK_URL, 10000)
+        setStep("2) Open-Meteo fehlgeschlagen (" + errMsg(err1) + ") – Ersatzquelle wird probiert …");
+        fetchWithTimeout(FALLBACK_URL, 8000)
           .then(function (j) {
             var t = j && j.current_condition && j.current_condition[0] && parseFloat(j.current_condition[0].temp_C);
             if (isNaN(t)) throw new Error("Unerwartetes Format");
-            els.tOut.value = fmt(t);
-            els.status.textContent = "Aktualisiert (Ersatzquelle wttr.in): " + now();
+            els.tOut.value = t;
+            setStep("✓ Schritt 4: Ersatzquelle wttr.in OK – " + fmt(t) + " °C (" + now() + ")");
           })
           .catch(function (err2) {
-            els.status.className = "status error";
-            els.status.textContent = "Wetterdaten nicht verfügbar – Open-Meteo: " + errMsg(err1) + " · wttr.in: " + errMsg(err2) + ". Bitte manuell eingeben.";
+            setStep("✗ Schritt 5: Beide Quellen fehlgeschlagen. Open-Meteo: " + errMsg(err1) + " | wttr.in: " + errMsg(err2) + " → Bitte manuell eingeben.", true);
           });
       });
   }
