@@ -1,5 +1,5 @@
-// Service Worker: Cached die App für den Offline-Gebrauch
-var CACHE = "wandklima-v3";
+// Service Worker: App zuerst aus dem Netz laden (immer aktuell), im Offline-Fall aus dem Cache
+var CACHE = "wandklima-v4";
 var ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", function (e) {
@@ -16,15 +16,19 @@ self.addEventListener("activate", function (e) {
 
 self.addEventListener("fetch", function (e) {
   if (e.request.method !== "GET") return;
-  // Wetter-API immer live, App-Dateien zuerst aus dem Cache
+  // Wetter-APIs immer live, nie cachen
   if (e.request.url.indexOf("api.open-meteo.com") !== -1) return;
+  if (e.request.url.indexOf("wttr.in") !== -1) return;
+  // Network-First: online immer die aktuelle Version, offline der Cache
   e.respondWith(
-    caches.match(e.request).then(function (cached) {
-      return cached || fetch(e.request).then(function (resp) {
-        var copy = resp.clone();
-        caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
-        return resp;
-      }).catch(function () { return caches.match("./index.html"); });
+    fetch(e.request, { cache: "no-store" }).then(function (resp) {
+      var copy = resp.clone();
+      caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
+      return resp;
+    }).catch(function () {
+      return caches.match(e.request).then(function (cached) {
+        return cached || caches.match("./index.html");
+      });
     })
   );
 });
